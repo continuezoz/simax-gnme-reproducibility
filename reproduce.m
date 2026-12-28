@@ -15,12 +15,12 @@ repo_root = fileparts(mfilename('fullpath'));
 addpath(fullfile(repo_root, 'scripts'));
 
 scripts = {
-    'scripts/verify_interior_contraction.m', 'Corollaries 3.6-3.7 & Table SM5';
+    'scripts/verify_interior_contraction.m', 'Corollaries 3.6-3.7 & Table SM6';
     'scripts/verify_twoterm_examples.m',     'Fig. 1(a), Table 1, 90-dps slopes & 2x2 relaxation';
     'scripts/verify_QeqI_multiplicity.m',    'Theorem 5.6 asymptotics & Table SM2';
     'scripts/benchmark_common_exp_solvers.m','Table 2 solver benchmark (n=50,200,500)';
     'scripts/verify_rational_certificate.m', 'SM1 exact rational certificate (Table SM1)';
-    'scripts/verify_QeqI_highprec.m',        'SM2 150-digit Q=I_2 certification (Tables SM3-SM4)';
+    'scripts/verify_QeqI_highprec.m',        'SM2 150-digit Q=I_2 certification (Tables SM3-SM5)';
     'scripts/plot_theorems_nme.m',           'Figures 1(a)-(b) and 2(a)-(b)';
 };
 

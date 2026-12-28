@@ -5,7 +5,7 @@
 % rational example (q1, q2) = (1, 3) in Section 6.2 of the main article and
 % Section SM1 of the supplementary materials.
 %
-% Run from simax/:
+% Run from the repository root:
 %   matlab -batch "run('scripts/verify_rational_certificate.m')"
 
 fprintf('=== Exact Rational Banach Contraction Certificate (MATLAB sym) ===\n');

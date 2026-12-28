@@ -4,7 +4,7 @@
 %   X - A^* X^{-q} A = Q,   q > 1,   ||A||_2^2 <= theta * gamma * mu^{q+1},
 % where gamma = c_*(q)^2 = q^q / (q-1)^{q+1}, mu = lambda_min(Q), theta in (0,1).
 %
-% Run:
+% Run from the repository root:
 %   matlab -batch "run('scripts/verify_interior_contraction.m')"
 
 fprintf('=== Verification 1: Interior Contraction eta(q, theta) ===\n');

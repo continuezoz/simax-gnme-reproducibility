@@ -21,7 +21,7 @@
 % All four solver helper functions are warmed up before timing. Wall-clock
 % times report the median of n_reps runs per dimension.
 %
-% Run from simax/:
+% Run from the repository root:
 %   matlab -batch "run('scripts/benchmark_common_exp_solvers.m')"
 
 rng(20261227, 'twister');

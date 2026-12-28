@@ -7,7 +7,7 @@
 % A_1, A_2 in S_2^+ where eps << (lam1/lam2)^{-(q2-1)} is far smaller than
 % IEEE 754 double precision.
 %
-% Run from simax/:
+% Run from the repository root:
 %   matlab -batch "run('scripts/verify_QeqI_highprec.m')"
 
 old_d = digits(150);
