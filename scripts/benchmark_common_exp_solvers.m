@@ -9,9 +9,14 @@
 %   1. Ordinary iteration:  X_{j+1} = Q + C(X_j^{-q})  (fails to converge)
 %   2. Relaxed iteration:   Theorem 5.1, rho = M_ub / (M_ub + 2)
 %   3. B-free restarted NAG on interior domain {Y >= tau*mu*I}, tau = 0.95
-%      (no artificial Cholesky shift; M_tau = tau^{-q-1} * M_ub)
+%      (with B-free pre-image gradient restart and feasibility restart;
+%      no artificial Cholesky shift; M_tau = tau^{-q-1} * M_ub)
 %   4. Matrix-free G-PCG Newton with Armijo backtracking (c1 = 1e-4) and
 %      forcing term zeta_j = min(1e-2, 0.1 * res_j).
+%
+% Also runs Part 2 stress tests validating (a) B-free gradient restarts on
+% the n = 2 oscillating instance and (b) Armijo step damping followed by
+% unit-step quadratic convergence on a misaligned-start instance.
 %
 % All four solver helper functions are warmed up before timing. Wall-clock
 % times report the median of n_reps runs per dimension.
@@ -37,16 +42,16 @@ fprintf('=== Common-Exponent Solver Benchmark (q=%d, m=%d, M_ub=%.2f, tau=%.2f, 
 [Qw, Cw, M_ubw] = make_instance(20, m, p_norm, q);
 run_ordinary(Qw, Cw, q, tol, 10);
 run_relaxed(Qw, Cw, q, M_ubw, tol, 2000);
-run_nag(Qw, Cw, q, M_ubw, tau, 1.0, tol, 1500);
+run_nag(Qw, Cw, q, M_ubw, tau, 1.0, tol, 1500, true);
 run_gpcg_newton(Qw, Cw, q, tol, c1, 25);
 clear Qw Cw M_ubw;
 
 % Reset RNG for clean reproducible benchmark instances
 rng(20261227, 'twister');
 
-fprintf('\n%4s %7s | %10s | %19s | %24s | %27s | %10s\n', ...
-    'n', 'M_ub', 'Ord_res', 'Relaxed(it,s,res)', 'NAG(it,rst,s,res)', 'G-PCG-N(it,CG,s,res)', 'max_diff');
-fprintf('%s\n', repmat('-', 1, 118));
+fprintf('\n%4s %7s | %10s | %19s | %28s | %27s | %10s\n', ...
+    'n', 'M_ub', 'Ord_res', 'Relaxed(it,s,res)', 'NAG(it,rf/rg,s,res)', 'G-PCG-N(it,CG,s,res)', 'max_diff');
+fprintf('%s\n', repmat('-', 1, 122));
 
 for in = 1:length(ns)
     n = ns(in);
@@ -71,7 +76,7 @@ for in = 1:length(ns)
     t_nags = zeros(n_reps, 1);
     for r = 1:n_reps
         t0 = tic;
-        [X_nag, nag_it, restarts, nag_res] = run_nag(Q, C_op, q, M_ub, tau, mu, tol, 1500);
+        [X_nag, nag_it, r_feas, r_grad, nag_res] = run_nag(Q, C_op, q, M_ub, tau, mu, tol, 1500, true);
         t_nags(r) = toc(t0);
     end
     t_nag = median(t_nags);
@@ -94,10 +99,57 @@ for in = 1:length(ns)
     max_diff = max([d12, d13, d23]);
     assert(max_diff < 1e-10, sprintf('Solutions disagree for n=%d: max_diff=%.2e', n, max_diff));
 
-    fprintf('%4d %7.2f | %10.2e | %4d, %5.3fs, %7.1e | %3d, r=%d, %5.3fs, %7.1e | %2d, %2dCG, %5.3fs, %7.1e | %10.2e\n', ...
-        n, M_ub, ord_res, rel_it, t_rel, rel_res, nag_it, restarts, t_nag, nag_res, nw_it, total_cg, t_nw, nw_res, max_diff);
+    fprintf('%4d %7.2f | %10.2e | %4d, %5.3fs, %7.1e | %3d, r=%d/%d, %5.3fs, %7.1e | %2d, %2dCG, %5.3fs, %7.1e | %10.2e\n', ...
+        n, M_ub, ord_res, rel_it, t_rel, rel_res, nag_it, r_feas, r_grad, t_nag, nag_res, nw_it, total_cg, t_nw, nw_res, max_diff);
     fprintf('     Armijo step lengths (G-PCG-N): %s\n', mat2str(last_steps));
 end
+
+%% Part 2: Stress validation (gradient restarts and Armijo damping)
+fprintf('\n=== Part 2: Stress Tests (Gradient Restarts & Armijo Backtracking) ===\n');
+
+% 2a. n = 2 oscillating instance: B-free gradient restarts sharply reduce iterations
+q2 = 3; Q2 = eye(2);
+u2 = [1; 0]; v2 = [3/5; 4/5];
+P2_1 = 2 * (u2 * u2'); P2_2 = 2 * (v2 * v2');
+C2_op = @(H) P2_1 * H * P2_1 + P2_2 * H * P2_2;
+M2 = 408 / 25;
+[X2_rel, rel2_it, rel2_res] = run_relaxed(Q2, C2_op, q2, M2, tol, 500);
+[X2_nf, nf2_it, rf2_a, rg2_a, nf2_res] = run_nag(Q2, C2_op, q2, M2, tau, 1.0, tol, 500, false);
+[X2_ng, ng2_it, rf2_b, rg2_b, ng2_res] = run_nag(Q2, C2_op, q2, M2, tau, 1.0, tol, 500, true);
+assert(rel2_res < tol && nf2_res < tol && ng2_res < tol);
+assert(rg2_b > 0 && ng2_it < nf2_it, 'Expected B-free gradient restarts to trigger and accelerate');
+assert(max([norm(X2_rel - X2_nf, 'fro'), norm(X2_rel - X2_ng, 'fro')]) / norm(X2_rel, 'fro') < 1e-10);
+fprintf('  2a (n=2, M=408/25): Relaxed=%d it (res=%.2e); NAG(feas-only)=%d it (rf=%d,rg=%d); NAG(feas+grad)=%d it (rf=%d,rg=%d,res=%.2e)\n', ...
+    rel2_it, rel2_res, nf2_it, rf2_a, rg2_a, ng2_it, rf2_b, rg2_b, ng2_res);
+
+% 2b. Misaligned-start stress test activating Armijo backtracking in G-PCG Newton
+rng(20261227, 'twister');
+ns_s = 100; qs_s = 3; ms_s = 3; ps_norm = 15.0;
+[UQs, ~] = qr(randn(ns_s));
+Qs = UQs * diag(logspace(0, 2, ns_s)) * UQs'; Qs = 0.5 * (Qs + Qs');
+Ps_s = cell(ms_s, 1);
+for ks = 1:ms_s
+    [Uk, ~] = qr(randn(ns_s));
+    Pk = Uk * diag([ones(1, 10), zeros(1, ns_s - 10)]) * Uk';
+    Ps_s{ks} = ps_norm * Pk;
+end
+Cs_op = @(H) apply_C(Ps_s, H);
+M_ubs = qs_s * ms_s * ps_norm^2;
+[U0s, ~] = qr(randn(ns_s));
+X0s = U0s * diag(logspace(0, 1, ns_s)) * U0s'; X0s = 0.5 * (X0s + X0s');
+[Xs_nw, nws_it, nws_cg, nws_res, nws_steps] = run_gpcg_newton(Qs, Cs_op, qs_s, tol, c1, 40, X0s);
+[Xs_nf, nfs_it, rfs_a, rgs_a, nfs_res] = run_nag(Qs, Cs_op, qs_s, M_ubs, tau, 1.0, tol, 3000, false);
+[Xs_ng, ngs_it, rfs_b, rgs_b, ngs_res] = run_nag(Qs, Cs_op, qs_s, M_ubs, tau, 1.0, tol, 3000, true);
+assert(nws_res < tol && nfs_res < tol && ngs_res < tol);
+assert(any(nws_steps < 1) && nws_steps(end) == 1, 'Expected Armijo damping followed by unit steps');
+assert(rgs_b > 0, 'Expected gradient restart to trigger in stress test');
+diff_s = max([norm(Xs_nw - Xs_nf, 'fro'), norm(Xs_nw - Xs_ng, 'fro')]) / norm(Xs_nw, 'fro');
+assert(diff_s < 1e-10, sprintf('Stress test solutions disagree: %.2e', diff_s));
+fprintf('  2b (n=%d, kappa(Q)=100, M_ub=%.0f, misaligned X0):\n', ns_s, M_ubs);
+fprintf('     G-PCG-N: %d it, %d CG, res=%.2e, damped=%d/%d, min_step=%.6g, end_unit_steps=%d\n', ...
+    nws_it, nws_cg, nws_res, sum(nws_steps < 1), numel(nws_steps), min(nws_steps), sum(nws_steps == 1));
+fprintf('     NAG(feas-only, X0=Q): %d it (rf=%d,rg=%d,res=%.2e); NAG(feas+grad, X0=Q): %d it (rf=%d,rg=%d,res=%.2e); max_diff=%.2e\n', ...
+    nfs_it, rfs_a, rgs_a, nfs_res, ngs_it, rfs_b, rgs_b, ngs_res, diff_s);
 
 fprintf('\nALL SOLVER BENCHMARK ASSERTIONS PASSED.\n');
 
@@ -160,7 +212,8 @@ function [X, rel_it, rel_res] = run_relaxed(Q, C_op, q, M_ub, tol, max_it)
     end
 end
 
-function [X, nag_it, restarts, nag_res] = run_nag(Q, C_op, q, M_ub, tau, mu, tol, max_it)
+function [X, nag_it, r_feas, r_grad, nag_res] = run_nag(Q, C_op, q, M_ub, tau, mu, tol, max_it, use_grad_restart)
+    if nargin < 9, use_grad_restart = true; end
     n = size(Q, 1);
     normQ = norm(Q, 'fro');
     M_tau = tau^(-q - 1) * M_ub;
@@ -170,13 +223,18 @@ function [X, nag_it, restarts, nag_res] = run_nag(Q, C_op, q, M_ub, tau, mu, tol
 
     X = Q;
     Y = Q;
+    S = zeros(n);
+    W = zeros(n);
     nag_it = 0;
     nag_res = nan;
-    restarts = 0;
+    r_feas = 0;
+    r_grad = 0;
     for it = 1:max_it
         [V, E] = eig(Y); e = real(diag(E));
-        GY = Q + C_op(V * diag(e.^(-q)) * V'); GY = 0.5 * (GY + GY');
+        Ymq = V * diag(e.^(-q)) * V'; Ymq = 0.5 * (Ymq + Ymq');
+        GY = Q + C_op(Ymq); GY = 0.5 * (GY + GY');
         Xnew = (1 - alpha) * Y + alpha * GY; Xnew = 0.5 * (Xnew + Xnew');
+        Snew = (1 - alpha) * W + alpha * Ymq; Snew = 0.5 * (Snew + Snew');
         step_rel = norm(Xnew - Y, 'fro') / (norm(Y, 'fro') + normQ);
         if step_rel < 5 * alpha * tol
             [VX, EX] = eig(Xnew); eX = real(diag(EX));
@@ -189,23 +247,36 @@ function [X, nag_it, restarts, nag_res] = run_nag(Q, C_op, q, M_ub, tau, mu, tol
                 break;
             end
         end
+        gdot = sum(sum((W - Ymq) .* (Xnew - X)));
         Ycand = Xnew + beta * (Xnew - X); Ycand = 0.5 * (Ycand + Ycand');
-        % Strict interior feasibility check (no artificial shift hack)
+        Wcand = Snew + beta * (Snew - S); Wcand = 0.5 * (Wcand + Wcand');
+        % Strict interior feasibility check & exact B-free gradient restart test
         [~, flag] = chol(Ycand - tau_mu_I);
-        if flag == 0
-            Y = Ycand;
-        else
+        if flag ~= 0
             Y = Xnew;
-            restarts = restarts + 1;
+            W = Snew;
+            r_feas = r_feas + 1;
+        elseif use_grad_restart && gdot > 0
+            Y = Xnew;
+            W = Snew;
+            r_grad = r_grad + 1;
+        else
+            Y = Ycand;
+            W = Wcand;
         end
         X = Xnew;
+        S = Snew;
     end
 end
 
-function [X, nw_it, total_cg, nw_res, step_hist] = run_gpcg_newton(Q, C_op, q, tol, c1, max_it)
+function [X, nw_it, total_cg, nw_res, step_hist] = run_gpcg_newton(Q, C_op, q, tol, c1, max_it, X0)
     n = size(Q, 1);
     normQ = norm(Q, 'fro');
-    X = Q;
+    if nargin < 7
+        X = Q;
+    else
+        X = X0;
+    end
     nw_it = 0;
     total_cg = 0;
     nw_res = nan;

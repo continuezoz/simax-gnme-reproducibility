@@ -11,7 +11,7 @@ fprintf('=== Verification 1: Interior Contraction eta(q, theta) ===\n');
 rng(20261227, 'twister');
 
 qs = [1.5, 2.0, 3.0, 5.0];
-thetas = [0.25, 0.50, 0.80, 0.90, 0.99];
+thetas = [0.10, 0.25, 0.50, 0.80, 0.90, 0.99];
 
 fprintf('\n--- Table A: 1D uniform contraction factor eta(q, theta) ---\n');
 fprintf('%6s %7s %12s %12s %12s %12s\n', 'q', 'theta', 'eta(q,th)', 'psi(x_*)', 'x_argmax', '1-eta');
@@ -42,15 +42,15 @@ for iq = 1:length(qs)
 
     for it = 1:length(thetas)
         theta = thetas(it);
-        phi = (theta * gamma + sigma * (xs_grid - 1)) ./ (gamma + sigma * (xs_grid - 1));
-        psi = phi .* f0;
+        chi = (theta * (1 + sigma * xs_grid.^(-q))) ./ (1 + theta * sigma * xs_grid.^(-q));
+        psi = chi .* f0;
         [eta_grid, idx] = max(psi);
 
         % Refine maximizer continuously using fminbnd around grid peak
         lo = xs_grid(max(1, idx - 2));
         hi = xs_grid(min(length(xs_grid), idx + 2));
         neg_psi = @(x) -( ...
-            ((theta * gamma + sigma * (x - 1)) ./ (gamma + sigma * (x - 1))) .* ...
+            ((theta * (1 + sigma * x.^(-q))) ./ (1 + theta * sigma * x.^(-q))) .* ...
             ((1 - a * (xstar ./ x)) ./ (1 + a * (x ./ xstar).^q)) .* ...
             ((abs(log(x ./ xstar)) <= 1e-10) .* q + ...
              (abs(log(x ./ xstar)) > 1e-10) .* ...
@@ -60,18 +60,23 @@ for iq = 1:length(qs)
         );
         [x_opt, neg_eta] = fminbnd(neg_psi, lo, hi, optimset('TolX', 1e-12));
         eta = max(eta_grid, -neg_eta);
-        val_xstar = 1 - (1 - theta) * (q - 1) / (2 * q);
+        val_xstar = (theta * (1 + sigma * xstar^(-q))) / (1 + theta * sigma * xstar^(-q));
 
         assert(eta > 0 && eta < 1, 'eta(q, theta) must lie strictly in (0, 1)');
         assert(eta >= val_xstar - 1e-12, 'eta must be >= psi(x_*)');
-        assert(abs(phi(1) - theta) < 1e-12, 'phi(1) must equal theta');
+        assert(eta <= chi(1) + 1e-12, 'eta must be <= chi_theta(1)');
+        assert(abs(chi(1) - (theta * (1 + sigma)) / (1 + theta * sigma)) < 1e-12, ...
+            'chi(1) formula mismatch');
 
-        % Check Taylor expansion coefficient at theta = 0.99
+        % Check second-order Taylor expansion at theta = 0.99 (delta = 0.01)
         if theta == 0.99
-            slope_num = (1 - eta) / (1 - theta);
-            slope_th = (q - 1) / (2 * q);
-            assert(abs(slope_num - slope_th) / slope_th < 0.02, ...
-                sprintf('Taylor slope mismatch for q=%.1f: %.6f vs %.6f', q, slope_num, slope_th));
+            delta = 1 - theta;
+            eta_pred = 1 - ((q - 1) / (2 * q)) * delta - ((q^2 - 1) / (16 * q^2)) * delta^2;
+            x_pred = xstar * exp(-3 * delta / (2 * q));
+            assert(abs(eta - eta_pred) < 1e-5, ...
+                sprintf('Taylor eta mismatch for q=%.1f: %.10f vs %.10f', q, eta, eta_pred));
+            assert(abs(x_opt - x_pred) / x_pred < 1e-3, ...
+                sprintf('Taylor x_opt mismatch for q=%.1f: %.8f vs %.8f', q, x_opt, x_pred));
         end
 
         eta_table(iq, it) = eta;
@@ -149,10 +154,10 @@ for ic = 1:size(test_configs, 1)
                 [UGX, EGX] = eig(GX); eGX = max(real(diag(EGX)), 1);
                 [UGY, EGY] = eig(GY); eGY = max(real(diag(EGY)), 1);
 
-                Rinv_X = UX * diag((theta * gamma + sigma * (eX - 1)).^(-0.5)) * UX';
-                Rinv_Y = UY * diag((theta * gamma + sigma * (eY - 1)).^(-0.5)) * UY';
-                Rinv_GX = UGX * diag((theta * gamma + sigma * (eGX - 1)).^(-0.5)) * UGX';
-                Rinv_GY = UGY * diag((theta * gamma + sigma * (eGY - 1)).^(-0.5)) * UGY';
+                Rinv_X = UX * diag((gamma + sigma * (eX - 1)).^(-0.5)) * UX';
+                Rinv_Y = UY * diag((gamma + sigma * (eY - 1)).^(-0.5)) * UY';
+                Rinv_GX = UGX * diag((gamma + sigma * (eGX - 1)).^(-0.5)) * UGX';
+                Rinv_GY = UGY * diag((gamma + sigma * (eGY - 1)).^(-0.5)) * UGY';
 
                 dXY = norm(Rinv_X * (X - Y) * Rinv_Y, 'fro');
                 dGXY = norm(Rinv_GX * (GX - GY) * Rinv_GY, 'fro');
@@ -191,18 +196,18 @@ for ic = 1:size(test_configs, 1)
             res = norm(Xstar - Q - A' * (UXs * diag(eXs.^(-q)) * UXs') * A, 'fro') / norm(Xstar, 'fro');
             assert(res < 1e-12, sprintf('Fixed-point residual too large: %.2e', res));
 
-            % Check d_theta(X_{2+j}, X_*) <= eta^j * d_theta(X_2, X_*)
-            Rinv_Xs = UXs * diag((theta * gamma + sigma * (eXs - 1)).^(-0.5)) * UXs';
+            % Check d(X_{2+j}, X_*) <= eta^j * d(X_2, X_*)
+            Rinv_Xs = UXs * diag((gamma + sigma * (eXs - 1)).^(-0.5)) * UXs';
             Xk = X2;
             [UX2, EX2] = eig(Xk); eX2 = max(real(diag(EX2)), 1);
-            Rinv_2 = UX2 * diag((theta * gamma + sigma * (eX2 - 1)).^(-0.5)) * UX2';
+            Rinv_2 = UX2 * diag((gamma + sigma * (eX2 - 1)).^(-0.5)) * UX2';
             d0 = norm(Rinv_2 * (Xk - Xstar) * Rinv_Xs, 'fro');
             for j = 1:min(iters, 30)
                 [UXk, EXk] = eig(Xk); eXk = max(real(diag(EXk)), 1);
                 Xk = Q + A' * (UXk * diag(eXk.^(-q)) * UXk') * A;
                 Xk = 0.5 * (Xk + Xk');
                 [UXk, EXk] = eig(Xk); eXk = max(real(diag(EXk)), 1);
-                Rinv_k = UXk * diag((theta * gamma + sigma * (eXk - 1)).^(-0.5)) * UXk';
+                Rinv_k = UXk * diag((gamma + sigma * (eXk - 1)).^(-0.5)) * UXk';
                 dj = norm(Rinv_k * (Xk - Xstar) * Rinv_Xs, 'fro');
                 if d0 > 1e-12
                     assert(dj <= eta_bound^j * d0 + 1e-12, ...
@@ -232,7 +237,7 @@ for ic = 1:size(test_configs, 1)
                     basis{idx_b} = E;
                 end
             end
-            R_Xs = UXs * diag((theta * gamma + sigma * (eXs - 1)).^(0.5)) * UXs';
+            R_Xs = UXs * diag((gamma + sigma * (eXs - 1)).^(0.5)) * UXs';
             e_i = repmat(eXs(:), 1, n);
             e_j = repmat(eXs(:)', n, 1);
             de = e_j - e_i;

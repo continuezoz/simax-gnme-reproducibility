@@ -14,10 +14,10 @@ old_d = digits(150);
 cleanupObj = onCleanup(@() digits(old_d));
 
 fprintf('=== Part 1: Rank-1 Q = I_2 exact 3 SPD solutions (q1=0.5, q2=12) ===\n');
-verify_rank1_three_solutions();
+sols_rank1 = verify_rank1_three_solutions();
 
 fprintf('\n=== Part 2: Strictly SPD perturbations A_1, A_2 in S_2^+ for Q = I_2 ===\n');
-verify_strict_spd_perturbations();
+verify_strict_spd_perturbations(sols_rank1);
 
 fprintf('\nALL HIGH-PRECISION Q=I_2 ASSERTIONS PASSED (MATLAB vpa, 150 digits).\n');
 
@@ -170,10 +170,85 @@ function [s1, s2, xa, xb, xd, rel_res, lmin] = refine_2d_newton( ...
     Fa = xa - s1v*R1a - s2v*R2a - vpa(1);
     Fb = xb - s1v*R1b - s2v*R2b;
     Fd = xd - s1v*R1d - s2v*R2d - vpa(1);
-    rel_res = sqrt(Fa^2 + 2*Fb^2 + Fd^2) / sqrt(xa^2 + 2*xb^2 + xd^2);
+    rel_res = sqrt(Fa^2 + 2*Fb^2 + Fd^2) / (sqrt(xa^2 + 2*xb^2 + xd^2) + sqrt(vpa(2)));
 end
 
-function [resD, detT, dets_A, trs_A, A1a] = build_exact_data(q1_s, q2_s, lam1_s, lam2_s, c_s, eps_s)
+function [Fa, Fb, Fd, detDF, J, lmin] = eval_spd_state(xa, xb, xd, A1, A2, q1, q2)
+    [l1, l2, c1, s1] = sym2_eig(xa, xb, xd);
+    lmin = l2;
+    p1_q1 = l1^(-q1); p2_q1 = l2^(-q1);
+    p1_q2 = l1^(-q2); p2_q2 = l2^(-q2);
+    % X^{-q} = U diag(l1^{-q}, l2^{-q}) U^T
+    X1a = c1^2*p1_q1 + s1^2*p2_q1; X1b = c1*s1*(p1_q1 - p2_q1); X1d = s1^2*p1_q1 + c1^2*p2_q1;
+    X2a = c1^2*p1_q2 + s1^2*p2_q2; X2b = c1*s1*(p1_q2 - p2_q2); X2d = s1^2*p1_q2 + c1^2*p2_q2;
+    Xq1 = [X1a, X1b; X1b, X1d];
+    Xq2 = [X2a, X2b; X2b, X2d];
+    F = [xa, xb; xb, xd] - A1*Xq1*A1 - A2*Xq2*A2 - vpa(eye(2));
+    Fa = F(1,1); Fb = F(1,2); Fd = F(2,2);
+
+    if nargout > 3
+        g11_1 = q1*p1_q1/l1; g22_1 = q1*p2_q1/l2;
+        g11_2 = q2*p1_q2/l1; g22_2 = q2*p2_q2/l2;
+        dl = l2 - l1;
+        if logical(abs(dl) < vpa('1e-135'))
+            g12_1 = g11_1; g12_2 = g11_2;
+        else
+            g12_1 = (p1_q1 - p2_q1)/dl; g12_2 = (p1_q2 - p2_q2)/dl;
+        end
+        G1 = [g11_1, g12_1; g12_1, g22_1];
+        G2 = [g11_2, g12_2; g12_2, g22_2];
+        U = [c1, -s1; s1, c1];
+        sq2 = sqrt(vpa(2));
+        basis = {[vpa(1), vpa(0); vpa(0), vpa(0)], ...
+                 [vpa(0), vpa(0); vpa(0), vpa(1)], ...
+                 [vpa(0), 1/sq2; 1/sq2, vpa(0)]};
+        J = vpa(eye(3));
+        for j = 1:3
+            H = basis{j};
+            Uh = U.' * H * U;
+            Y1 = A1 * (U * (G1 .* Uh) * U.') * A1;
+            Y2 = A2 * (U * (G2 .* Uh) * U.') * A2;
+            Y = Y1 + Y2;
+            J(1, j) = J(1, j) + Y(1,1);
+            J(2, j) = J(2, j) + Y(2,2);
+            J(3, j) = J(3, j) + sq2 * Y(1,2);
+        end
+        detDF = det(J);
+    end
+end
+
+function [xa, xb, xd, resX, detDF, lmin] = refine_3d_spd_newton(xa0, xb0, xd0, A1, A2, q1, q2)
+    xa = xa0; xb = xb0; xd = xd0;
+    sq2 = sqrt(vpa(2));
+    for k = 1:30
+        [Fa, Fb, Fd, detDF, J, lmin] = eval_spd_state(xa, xb, xd, A1, A2, q1, q2);
+        fv = [Fa; Fd; sq2*Fb];
+        nrmF = sqrt(sum(fv.^2));
+        resX = nrmF / (sqrt(xa^2 + 2*xb^2 + xd^2) + sq2);
+        if logical(resX < vpa('1e-142'))
+            break;
+        end
+        dv = -J \ fv;
+        da = dv(1); dd = dv(2); db = dv(3) / sq2;
+        step = vpa(1);
+        for ls = 1:15
+            na = xa + step*da; nb = xb + step*db; nd = xd + step*dd;
+            if logical(na > 0 && na*nd - nb^2 > 0)
+                [nFa, nFb, nFd] = eval_spd_state(na, nb, nd, A1, A2, q1, q2);
+                nf = sqrt(nFa^2 + nFd^2 + 2*nFb^2);
+                if logical(nf < nrmF)
+                    xa = na; xb = nb; xd = nd;
+                    break;
+                end
+            end
+            step = step / 2;
+        end
+    end
+    [Fa, Fb, Fd, detDF, ~, lmin] = eval_spd_state(xa, xb, xd, A1, A2, q1, q2);
+    resX = sqrt(Fa^2 + 2*Fb^2 + Fd^2) / (sqrt(xa^2 + 2*xb^2 + xd^2) + sq2);
+end
+
+function [resD, detT, dets_A, trs_A, A1a, Acell] = build_exact_data(q1_s, q2_s, lam1_s, lam2_s, c_s, eps_s)
     q1 = vpa(q1_s); q2 = vpa(q2_s);
     lam1 = vpa(lam1_s); lam2 = vpa(lam2_s);
     c = vpa(c_s); em = vpa(eps_s);
@@ -250,11 +325,11 @@ function [resD, detT, dets_A, trs_A, A1a] = build_exact_data(q1_s, q2_s, lam1_s,
     Dq1 = [lam1^(-q1), vpa(0); vpa(0), lam2^(-q1)];
     Dq2 = [lam1^(-q2), vpa(0); vpa(0), lam2^(-q2)];
     F = D - Acell{1}*Dq1*Acell{1} - Acell{2}*Dq2*Acell{2} - vpa(eye(2));
-    resD = sqrt(sum(sum(F.^2))) / sqrt(lam1^2 + lam2^2);
+    resD = sqrt(sum(sum(F.^2))) / (sqrt(lam1^2 + lam2^2) + sqrt(vpa(2)));
     detT = det(T);
 end
 
-function verify_rank1_three_solutions()
+function sols_rank1 = verify_rank1_three_solutions()
     q1 = vpa('0.5'); q2 = vpa('12');
     lam1 = vpa('1e8'); lam2 = vpa('20');
     c = vpa('0.08');
@@ -298,13 +373,15 @@ function verify_rank1_three_solutions()
     starts = [u_lo, vpa('0.0563'); vpa('1'), vpa('1'); u_hi, vpa('68')];
     names = {'X_lo', 'X_mid (=D)', 'X_hi'};
     t_out = vpa(zeros(1, 3));
-    fprintf('Three distinct SPD solutions:\n');
+    sols_rank1 = cell(1, 3);
+    fprintf('Three distinct SPD solutions (unified res(X) = ||F(X)||_F/(||X||_F+||I_2||_F)):\n');
     for k = 1:3
         [~, s2, xa, xb, xd, rel_res, lmin] = refine_2d_newton( ...
             starts(k,1), starts(k,2), R1a, R1b, R1d, R2a, R2b, R2d, ...
             v1a, v1b, v2a, v2b, b1sq, b2sq, q1, q2);
         t_out(k) = s2;
-        fprintf('  %-10s: t=%s, lmin=%s, X=[[%s, %s], [%s, %s]], rel_res=%s\n', ...
+        sols_rank1{k} = [xa, xb, xd];
+        fprintf('  %-10s: t=%s, lmin=%s, X=[[%s, %s], [%s, %s]], res=%s\n', ...
             names{k}, char(vpa(s2, 10)), char(vpa(lmin, 8)), ...
             char(vpa(xa, 9)), char(vpa(xb, 8)), char(vpa(xb, 8)), char(vpa(xd, 8)), ...
             char(vpa(rel_res, 5)));
@@ -316,24 +393,50 @@ function verify_rank1_three_solutions()
                    t_out(3) > vpa('1.01') && t_out(3) < 200), 'Roots outside brackets');
 end
 
-function verify_strict_spd_perturbations()
+function verify_strict_spd_perturbations(sols_rank1)
     cfgs = {
         '0.5', '12', '1e8',  '20', '0.08', '1e-100', '-1.186146';
         '0.5', '10', '1e12', '50', '0.05', '1e-120', '-0.842369';
     };
     for k = 1:size(cfgs, 1)
-        [resD, detT, dets_A, trs_A, A1a] = build_exact_data( ...
+        [resD, detT, dets_A, trs_A, A1a, Acell] = build_exact_data( ...
             cfgs{k,1}, cfgs{k,2}, cfgs{k,3}, cfgs{k,4}, cfgs{k,5}, cfgs{k,6});
         fprintf('  (q1,q2)=(%s,%s), lam=(%s,%s), c=%s, eps=%s:\n', ...
             cfgs{k,1}, cfgs{k,2}, cfgs{k,3}, cfgs{k,4}, cfgs{k,5}, cfgs{k,6});
         fprintf('    det(A1)=%s, tr(A1)=%s\n', char(vpa(dets_A(1), 6)), char(vpa(trs_A(1), 6)));
         fprintf('    det(A2)=%s, tr(A2)=%s\n', char(vpa(dets_A(2), 6)), char(vpa(trs_A(2), 6)));
-        fprintf('    ||F(D)||_F/||D||_F=%s, det_{S_2} DF(D)=%s\n', ...
+        fprintf('    res(D)=%s, det_{S_2} DF(D)=%s\n', ...
             char(vpa(resD, 5)), char(vpa(detT, 10)));
         assert(logical(A1a > 0 && dets_A(1) > 0 && trs_A(1) > 0), 'A1 not SPD');
         assert(logical(dets_A(2) > 0 && trs_A(2) > 0), 'A2 not SPD');
         assert(logical(resD < vpa('1e-140')), 'Residual too large');
         assert(logical(abs(detT - vpa(cfgs{k,7})) < vpa('1e-5')), 'detT mismatch');
         assert(logical(detT < 0), 'detT not negative');
+
+        % Explicitly certify ALL THREE distinct SPD solutions for (0.5, 12)
+        if k == 1
+            fprintf('    Three distinct SPD solutions of the strictly SPD equation:\n');
+            q1 = vpa(cfgs{k,1}); q2 = vpa(cfgs{k,2});
+            names = {'X_lo', 'X_mid (=D)', 'X_hi'};
+            dets_sol = vpa(zeros(1, 3));
+            x11_sol = vpa(zeros(1, 3));
+            for j = 1:3
+                s0 = sols_rank1{j};
+                [xa, xb, xd, resX, detX, lmin] = refine_3d_spd_newton( ...
+                    s0(1), s0(2), s0(3), Acell{1}, Acell{2}, q1, q2);
+                dets_sol(j) = detX;
+                x11_sol(j) = xa;
+                fprintf('      %-10s: lmin=%s, X=[[%s, %s], [%s, %s]], detDF=%s, res=%s\n', ...
+                    names{j}, char(vpa(lmin, 8)), ...
+                    char(vpa(xa, 9)), char(vpa(xb, 8)), char(vpa(xb, 8)), char(vpa(xd, 8)), ...
+                    char(vpa(detX, 8)), char(vpa(resX, 5)));
+                assert(logical(lmin > 1), 'Strictly SPD solution not > I_2');
+                assert(logical(resX < vpa('1e-140')), 'Strictly SPD solution residual too large');
+            end
+            assert(logical(dets_sol(1) > 0 && dets_sol(2) < 0 && dets_sol(3) > 0), ...
+                'Unexpected Jacobian determinant signs for strictly SPD 3 solutions');
+            assert(logical(x11_sol(1) < x11_sol(2) && x11_sol(2) < x11_sol(3)), ...
+                'Solutions not strictly separated');
+        end
     end
 end
