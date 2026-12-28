@@ -1,0 +1,8 @@
+# MATLAB temporary files
+*.asv
+*.m~
+*.mex*
+
+# OS metadata
+.DS_Store
+Thumbs.db

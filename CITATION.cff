@@ -1,0 +1,22 @@
+cff-version: 1.2.0
+message: "If you use this software or archived data, please cite it as below."
+title: "MATLAB Reproducibility Package for: Sharp Uniqueness Thresholds and an Exponent Dichotomy for the Matrix Equation X - sum A_k^* X^{-q_k} A_k = Q"
+authors:
+  - family-names: Xu
+    given-names: Yan
+    affiliation: "School of Mathematics and Statistics, Hunan University of Science and Technology"
+  - family-names: Zhang
+    given-names: Ze
+    affiliation: "Center for Control Theory and Guidance Technology, Harbin Institute of Technology"
+    email: "zezhang@hit.edu.cn"
+version: 1.0.0
+date-released: 2026-12-28
+license: MIT
+repository-code: "https://github.com/continuezoz/simax-gnme-reproducibility"
+keywords:
+  - nonlinear matrix equation
+  - positive definite solution
+  - sharp norm bound
+  - divided difference
+  - fixed-point iteration
+  - reproducibility
