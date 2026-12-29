@@ -2,23 +2,21 @@
 % Generates four standalone, classic MATLAB/SIAM-style panels (vector PDF +
 % 300-dpi PNG preview) with zero baked-in panel titles or (a)/(b) labels,
 % box on, inward ticks, and zero canvas annotations/leader lines:
-%   figures/pdf/fig1a_threshold.pdf,   figures/png/fig1a_threshold.png
-%   figures/pdf/fig1b_kernel.pdf,      figures/png/fig1b_kernel.png
-%   figures/pdf/fig2a_regions.pdf,     figures/png/fig2a_regions.png
-%   figures/pdf/fig2b_determinant.pdf, figures/png/fig2b_determinant.png
+%   simax/figures/fig1a_threshold.{pdf,png}
+%   simax/figures/fig1b_kernel.{pdf,png}
+%   simax/figures/fig2a_regions.{pdf,png}
+%   simax/figures/fig2b_determinant.{pdf,png}
 %
 % Subfigure labels (a), (b) are placed centered below each panel in LaTeX
 % via \usepackage[caption=false]{subfig}.
 %
-% Run from the repository root:
+% Run from E:\Paper\3_Manuscript\ME\GNME\simax\:
 %   matlab -batch "run('scripts/plot_theorems_nme.m')"
 
 script_dir = fileparts(mfilename('fullpath'));
-repo_root  = fileparts(script_dir);
-pdf_dir    = fullfile(repo_root, 'figures', 'pdf');
-png_dir    = fullfile(repo_root, 'figures', 'png');
-if ~exist(pdf_dir, 'dir'), mkdir(pdf_dir); end
-if ~exist(png_dir, 'dir'), mkdir(png_dir); end
+simax_dir  = fileparts(script_dir);
+fig_dir    = fullfile(simax_dir, 'figures');
+if ~exist(fig_dir, 'dir'), mkdir(fig_dir); end
 
 % Restrained publication palette
 NAVY = [23,  62, 105] / 255;   % #173e69
@@ -75,7 +73,7 @@ lg = legend(ax, [h1, h2, h3], 'Location', 'northeast', 'Interpreter', 'latex', .
 lg.ItemTokenSize = [16, 10];
 hold(ax, 'off');
 
-save_panel(fig, pdf_dir, png_dir, 'fig1a_threshold');
+save_panel(fig, fig_dir, 'fig1a_threshold');
 
 %% 1b. Weighted kernel K_2(x, y) with vertical colorbar (no text/arrows inside)
 fig = figure('Visible', 'off', 'Color', 'w', 'Units', 'inches', ...
@@ -132,7 +130,7 @@ cb.TickDirection = 'in';
 cb.Color = 'k';
 hold(ax, 'off');
 
-save_panel(fig, pdf_dir, png_dir, 'fig1b_kernel');
+save_panel(fig, fig_dir, 'fig1b_kernel');
 
 %% 2a. Two-term exponent regions (legend only, zero canvas text)
 fig = figure('Visible', 'off', 'Color', 'w', 'Units', 'inches', ...
@@ -166,17 +164,17 @@ set(ax, 'XLim', [0, 3.25], 'YLim', [0, 3.25], ...
     'XTick', [0, 1, 2, 3], 'YTick', [0, 1, 2, 3], ...
     'TickLabelInterpreter', 'latex', ...
     'Box', 'on', 'TickDir', 'in', 'LineWidth', 1.0, ...
-    'XColor', 'k', 'YColor', 'k', 'FontName', font_name, 'FontSize', 10, ...
+    'XColor', 'k', 'YColor', 'k', 'FontName', font_name, 'FontSize', 11, ...
     'Layer', 'top');
-xlabel(ax, '$q_1$', 'Interpreter', 'latex', 'FontSize', 11, 'Color', 'k');
-ylabel(ax, '$q_2$', 'Interpreter', 'latex', 'FontSize', 11, 'Color', 'k');
+xlabel(ax, '$q_1$', 'Interpreter', 'latex', 'FontSize', 12, 'Color', 'k');
+ylabel(ax, '$q_2$', 'Interpreter', 'latex', 'FontSize', 12, 'Color', 'k');
 lg = legend(ax, [h_sq, h_diag, h_mult, h_pts], 'Location', 'southeast', ...
-    'Interpreter', 'latex', 'FontSize', 8.8, 'Box', 'on', 'Color', 'w', ...
+    'Interpreter', 'latex', 'FontSize', 10.8, 'Box', 'on', 'Color', 'w', ...
     'EdgeColor', LGRY);
-lg.ItemTokenSize = [14, 9];
+lg.ItemTokenSize = [16, 10];
 hold(ax, 'off');
 
-save_panel(fig, pdf_dir, png_dir, 'fig2a_regions');
+save_panel(fig, fig_dir, 'fig2a_regions');
 
 %% 2b. Rank-one construction determinant J(lambda)
 fig = figure('Visible', 'off', 'Color', 'w', 'Units', 'inches', ...
@@ -215,24 +213,24 @@ set(ax, 'XScale', 'log', 'XLim', [10, 1e12], 'YLim', [symlog(-1e11), symlog(9)],
     'YTick', yt_pos, 'YTickLabel', yt_lbl, ...
     'TickLabelInterpreter', 'latex', ...
     'Box', 'on', 'TickDir', 'in', 'LineWidth', 1.0, ...
-    'XColor', 'k', 'YColor', 'k', 'FontName', font_name, 'FontSize', 10, ...
+    'XColor', 'k', 'YColor', 'k', 'FontName', font_name, 'FontSize', 11, ...
     'XGrid', 'on', 'YGrid', 'on', 'GridLineStyle', ':', 'GridAlpha', 0.16, ...
     'GridColor', [0, 0, 0], 'XMinorGrid', 'off', 'XMinorTick', 'off', ...
     'YMinorTick', 'off', 'Layer', 'top');
-xlabel(ax, '$\lambda$', 'Interpreter', 'latex', 'FontSize', 11, 'Color', 'k');
-ylabel(ax, '$J(\lambda)$', 'Interpreter', 'latex', 'FontSize', 11, 'Color', 'k');
+xlabel(ax, '$\lambda$', 'Interpreter', 'latex', 'FontSize', 12, 'Color', 'k');
+ylabel(ax, '$J(\lambda)$', 'Interpreter', 'latex', 'FontSize', 12, 'Color', 'k');
 lg = legend(ax, hs, 'Location', 'southwest', 'NumColumns', 2, ...
-    'Interpreter', 'latex', 'FontSize', 8.8, 'Box', 'on', ...
+    'Interpreter', 'latex', 'FontSize', 10.8, 'Box', 'on', ...
     'Color', 'w', 'EdgeColor', LGRY);
-lg.ItemTokenSize = [15, 10];
+lg.ItemTokenSize = [16, 10];
 hold(ax, 'off');
 
-save_panel(fig, pdf_dir, png_dir, 'fig2b_determinant');
+save_panel(fig, fig_dir, 'fig2b_determinant');
 
 %% Local helpers
-function save_panel(fig, pdf_dir, png_dir, stem)
-    out_pdf = fullfile(pdf_dir, [stem, '.pdf']);
-    out_png = fullfile(png_dir, [stem, '.png']);
+function save_panel(fig, fig_dir, stem)
+    out_pdf = fullfile(fig_dir, [stem, '.pdf']);
+    out_png = fullfile(fig_dir, [stem, '.png']);
     exportgraphics(fig, out_pdf, 'ContentType', 'vector');
     exportgraphics(fig, out_png, 'Resolution', 300);
     close(fig);

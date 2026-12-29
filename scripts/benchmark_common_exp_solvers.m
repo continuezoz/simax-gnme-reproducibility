@@ -1,5 +1,5 @@
 %% benchmark_common_exp_solvers.m
-% Benchmarks four solvers for the common-exponent matrix equation
+% Benchmarks six solvers for the common-exponent matrix equation
 %   X - sum_{k=1}^m P_k X^{-q} P_k = Q,   q = 3, m = 3,
 % across dimensions n in {50, 200, 500} with noncommuting PSD coefficients P_k
 % of rank floor(n/2) scaled to ||P_k||_2 = 3.5 (so M_ub = q * sum ||P_k||_2^2 = 110.25)
@@ -11,47 +11,79 @@
 %   3. B-free restarted NAG on interior domain {Y >= tau*mu*I}, tau = 0.95
 %      (with B-free pre-image gradient restart and feasibility restart;
 %      no artificial Cholesky shift; M_tau = tau^{-q-1} * M_ub)
-%   4. Matrix-free G-PCG Newton with Armijo backtracking (c1 = 1e-4) and
+%   4. Anderson-accelerated relaxation (Algorithm AA, depth m_aa = 5,
+%      Walker & Ni, SINUM 49(4):1715-1735, 2011) with SPD Cholesky safeguard
+%   5. Unpreconditioned Jacobian-free Newton-GMRES (unrestarted, max 150)
+%      with Armijo backtracking (c1 = 1e-4) and Eisenstat-Walker forcing
+%   6. Jacobian-free G-PCG Newton with Armijo backtracking (c1 = 1e-4) and
 %      forcing term zeta_j = min(1e-2, 0.1 * res_j).
+%
+% Divided differences g_q(x, y) are evaluated via the cancellation-free
+% hyperbolic representation (2.3), verified against 50-digit vpa below.
 %
 % Also runs Part 2 stress tests validating (a) B-free gradient restarts on
 % the n = 2 oscillating instance and (b) Armijo step damping followed by
 % unit-step quadratic convergence on a misaligned-start instance.
 %
-% All four solver helper functions are warmed up before timing. Wall-clock
+% All six solver helper functions are warmed up before timing. Wall-clock
 % times report the median of n_reps runs per dimension.
 %
-% Run from the repository root:
+% Run from simax/:
 %   matlab -batch "run('scripts/benchmark_common_exp_solvers.m')"
+
+%% Part 0: Verify cancellation-free divided-difference evaluation vs 50-digit vpa
+q_chk = 3;
+e_test = [1, 1 + 1e-12, 1 + 1e-8, 1 + 1e-5, 1 + 1e-4, 1.001, 2, 10, 1e4];
+G_dbl = eval_gq_matrix(e_test, q_chk);
+old_d = digits(50);
+e_vpa = vpa(e_test);
+G_ref = zeros(numel(e_test));
+for ii = 1:numel(e_test)
+    for jj = 1:numel(e_test)
+        if ii == jj
+            G_ref(ii, jj) = double(q_chk * e_vpa(ii)^(-q_chk - 1));
+        else
+            G_ref(ii, jj) = double((e_vpa(ii)^(-q_chk) - e_vpa(jj)^(-q_chk)) / (e_vpa(jj) - e_vpa(ii)));
+        end
+    end
+end
+digits(old_d);
+gq_rel_err = max(abs(G_dbl(:) - G_ref(:)) ./ abs(G_ref(:)));
+assert(gq_rel_err < 1e-14, sprintf('eval_gq_matrix accuracy check failed: %.2e', gq_rel_err));
+fprintf('=== Divided-difference cancellation-free check: max rel err = %.2e (vs 50-digit vpa) ===\n', gq_rel_err);
 
 rng(20261227, 'twister');
 
 q = 3;
 m = 3;
 p_norm = 3.5;
+m_aa = 5;
 tol = 1e-12;
 tau = 0.95;
 c1 = 1e-4;
 ns = [50, 200, 500];
 n_reps = 3;
 
-fprintf('=== Common-Exponent Solver Benchmark (q=%d, m=%d, M_ub=%.2f, tau=%.2f, reps=%d) ===\n', ...
-    q, m, q * m * p_norm^2, tau, n_reps);
+fprintf('=== Common-Exponent Solver Benchmark (q=%d, m=%d, M_ub=%.2f, tau=%.2f, m_aa=%d, reps=%d) ===\n', ...
+    q, m, q * m * p_norm^2, tau, m_aa, n_reps);
 
-% --- Full JIT warm-up across ALL FOUR solver functions ---
+% --- Full JIT warm-up across ALL SIX solver functions ---
 [Qw, Cw, M_ubw] = make_instance(20, m, p_norm, q);
 run_ordinary(Qw, Cw, q, tol, 10);
 run_relaxed(Qw, Cw, q, M_ubw, tol, 2000);
 run_nag(Qw, Cw, q, M_ubw, tau, 1.0, tol, 1500, true);
+run_anderson_relaxed(Qw, Cw, q, M_ubw, tol, 1500, m_aa);
+run_newton_gmres(Qw, Cw, q, tol, c1, 25);
 run_gpcg_newton(Qw, Cw, q, tol, c1, 25);
 clear Qw Cw M_ubw;
 
 % Reset RNG for clean reproducible benchmark instances
 rng(20261227, 'twister');
 
-fprintf('\n%4s %7s | %10s | %19s | %28s | %27s | %10s\n', ...
-    'n', 'M_ub', 'Ord_res', 'Relaxed(it,s,res)', 'NAG(it,rf/rg,s,res)', 'G-PCG-N(it,CG,s,res)', 'max_diff');
-fprintf('%s\n', repmat('-', 1, 122));
+fprintf('\n%4s %7s | %8s | %20s | %24s | %24s | %24s | %24s | %8s\n', ...
+    'n', 'M_ub', 'Ord_res', 'Relaxed(it,s,res)', 'NAG(it,rf/rg,s,res)', ...
+    'AA-5(it,sg,s,res)', 'N-GMRES(it,mv,s,res)', 'G-PCG-N(it,CG,s,res)', 'max_diff');
+fprintf('%s\n', repmat('-', 1, 156));
 
 for in = 1:length(ns)
     n = ns(in);
@@ -82,7 +114,27 @@ for in = 1:length(ns)
     t_nag = median(t_nags);
     assert(nag_it > 0 && nag_res < tol, sprintf('NAG failed for n=%d: res=%.2e', n, nag_res));
 
-    % 4. Matrix-free G-PCG Newton with Armijo backtracking
+    % 4. Anderson-accelerated relaxation (Algorithm AA, m_aa = 5, SPD safeguard)
+    t_aas = zeros(n_reps, 1);
+    for r = 1:n_reps
+        t0 = tic;
+        [X_aa, aa_it, aa_sg, aa_res] = run_anderson_relaxed(Q, C_op, q, M_ub, tol, 1500, m_aa);
+        t_aas(r) = toc(t0);
+    end
+    t_aa = median(t_aas);
+    assert(aa_it > 0 && aa_res < tol, sprintf('Anderson failed for n=%d: res=%.2e', n, aa_res));
+
+    % 5. Unpreconditioned Jacobian-free Newton-GMRES with Armijo backtracking
+    t_gms = zeros(n_reps, 1);
+    for r = 1:n_reps
+        t0 = tic;
+        [X_gm, gm_it, gm_inner, gm_mv, gm_res, gm_steps] = run_newton_gmres(Q, C_op, q, tol, c1, 25);
+        t_gms(r) = toc(t0);
+    end
+    t_gm = median(t_gms);
+    assert(gm_res < tol, sprintf('Newton-GMRES failed for n=%d: res=%.2e', n, gm_res));
+
+    % 6. Jacobian-free G-PCG Newton with Armijo backtracking
     t_nws = zeros(n_reps, 1);
     for r = 1:n_reps
         t0 = tic;
@@ -92,16 +144,20 @@ for in = 1:length(ns)
     t_nw = median(t_nws);
     assert(nw_res < tol, sprintf('G-PCG Newton failed for n=%d: res=%.2e', n, nw_res));
 
-    % Cross-check all three converged solutions agree to < 1e-10
-    d12 = norm(X_rel - X_nag, 'fro') / norm(X_nw, 'fro');
-    d13 = norm(X_rel - X_nw, 'fro') / norm(X_nw, 'fro');
-    d23 = norm(X_nag - X_nw, 'fro') / norm(X_nw, 'fro');
-    max_diff = max([d12, d13, d23]);
+    % Cross-check all five converged solutions agree to < 1e-10
+    diffs = [ ...
+        norm(X_rel - X_nw, 'fro'), ...
+        norm(X_nag - X_nw, 'fro'), ...
+        norm(X_aa  - X_nw, 'fro'), ...
+        norm(X_gm  - X_nw, 'fro') ] / norm(X_nw, 'fro');
+    max_diff = max(diffs);
     assert(max_diff < 1e-10, sprintf('Solutions disagree for n=%d: max_diff=%.2e', n, max_diff));
 
-    fprintf('%4d %7.2f | %10.2e | %4d, %5.3fs, %7.1e | %3d, r=%d/%d, %5.3fs, %7.1e | %2d, %2dCG, %5.3fs, %7.1e | %10.2e\n', ...
-        n, M_ub, ord_res, rel_it, t_rel, rel_res, nag_it, r_feas, r_grad, t_nag, nag_res, nw_it, total_cg, t_nw, nw_res, max_diff);
-    fprintf('     Armijo step lengths (G-PCG-N): %s\n', mat2str(last_steps));
+    fprintf('%4d %7.2f | %8.2e | %4d/%5.3f/%7.1e | %3d r=%d/%d/%5.3f/%7.1e | %3d sg=%d/%5.3f/%7.1e | %2d/%2d(mv=%2d)/%5.3f/%7.1e | %2d/%2d/%5.3f/%7.1e | %8.2e\n', ...
+        n, M_ub, ord_res, rel_it, t_rel, rel_res, nag_it, r_feas, r_grad, t_nag, nag_res, ...
+        aa_it, aa_sg, t_aa, aa_res, gm_it, gm_inner, gm_mv, t_gm, gm_res, ...
+        nw_it, total_cg, t_nw, nw_res, max_diff);
+    fprintf('     Armijo steps: N-GMRES=%s | G-PCG-N=%s\n', mat2str(gm_steps), mat2str(last_steps));
 end
 
 %% Part 2: Stress validation (gradient restarts and Armijo damping)
@@ -122,7 +178,7 @@ assert(max([norm(X2_rel - X2_nf, 'fro'), norm(X2_rel - X2_ng, 'fro')]) / norm(X2
 fprintf('  2a (n=2, M=408/25): Relaxed=%d it (res=%.2e); NAG(feas-only)=%d it (rf=%d,rg=%d); NAG(feas+grad)=%d it (rf=%d,rg=%d,res=%.2e)\n', ...
     rel2_it, rel2_res, nf2_it, rf2_a, rg2_a, ng2_it, rf2_b, rg2_b, ng2_res);
 
-% 2b. Misaligned-start stress test activating Armijo backtracking in G-PCG Newton
+% 2b. Misaligned-start stress test activating Armijo backtracking in Newton solvers
 rng(20261227, 'twister');
 ns_s = 100; qs_s = 3; ms_s = 3; ps_norm = 15.0;
 [UQs, ~] = qr(randn(ns_s));
@@ -138,22 +194,66 @@ M_ubs = qs_s * ms_s * ps_norm^2;
 [U0s, ~] = qr(randn(ns_s));
 X0s = U0s * diag(logspace(0, 1, ns_s)) * U0s'; X0s = 0.5 * (X0s + X0s');
 [Xs_nw, nws_it, nws_cg, nws_res, nws_steps] = run_gpcg_newton(Qs, Cs_op, qs_s, tol, c1, 40, X0s);
+[Xs_gm, gms_it, gms_in, gms_mv, gms_res, gms_steps] = run_newton_gmres(Qs, Cs_op, qs_s, tol, c1, 40, X0s);
+[Xs_aa, aas_it, aas_sg, aas_res] = run_anderson_relaxed(Qs, Cs_op, qs_s, M_ubs, tol, 3000, m_aa);
 [Xs_nf, nfs_it, rfs_a, rgs_a, nfs_res] = run_nag(Qs, Cs_op, qs_s, M_ubs, tau, 1.0, tol, 3000, false);
 [Xs_ng, ngs_it, rfs_b, rgs_b, ngs_res] = run_nag(Qs, Cs_op, qs_s, M_ubs, tau, 1.0, tol, 3000, true);
-assert(nws_res < tol && nfs_res < tol && ngs_res < tol);
+assert(nws_res < tol && gms_res < tol && aas_res < tol && nfs_res < tol && ngs_res < tol);
 assert(any(nws_steps < 1) && nws_steps(end) == 1, 'Expected Armijo damping followed by unit steps');
 assert(rgs_b > 0, 'Expected gradient restart to trigger in stress test');
-diff_s = max([norm(Xs_nw - Xs_nf, 'fro'), norm(Xs_nw - Xs_ng, 'fro')]) / norm(Xs_nw, 'fro');
+diff_s = max([norm(Xs_nw - Xs_gm, 'fro'), norm(Xs_nw - Xs_aa, 'fro'), ...
+              norm(Xs_nw - Xs_nf, 'fro'), norm(Xs_nw - Xs_ng, 'fro')]) / norm(Xs_nw, 'fro');
 assert(diff_s < 1e-10, sprintf('Stress test solutions disagree: %.2e', diff_s));
 fprintf('  2b (n=%d, kappa(Q)=100, M_ub=%.0f, misaligned X0):\n', ns_s, M_ubs);
 fprintf('     G-PCG-N: %d it, %d CG, res=%.2e, damped=%d/%d, min_step=%.6g, end_unit_steps=%d\n', ...
     nws_it, nws_cg, nws_res, sum(nws_steps < 1), numel(nws_steps), min(nws_steps), sum(nws_steps == 1));
+fprintf('     N-GMRES: %d it, %d inner (mv=%d), res=%.2e, damped=%d/%d, min_step=%.6g\n', ...
+    gms_it, gms_in, gms_mv, gms_res, sum(gms_steps < 1), numel(gms_steps), min(gms_steps));
+fprintf('     AA-5 (X0=Q): %d it (sg=%d, res=%.2e)\n', aas_it, aas_sg, aas_res);
 fprintf('     NAG(feas-only, X0=Q): %d it (rf=%d,rg=%d,res=%.2e); NAG(feas+grad, X0=Q): %d it (rf=%d,rg=%d,res=%.2e); max_diff=%.2e\n', ...
     nfs_it, rfs_a, rgs_a, nfs_res, ngs_it, rfs_b, rgs_b, ngs_res, diff_s);
 
 fprintf('\nALL SOLVER BENCHMARK ASSERTIONS PASSED.\n');
 
 %% Local helpers
+function Gmat = eval_gq_matrix(e, q)
+    % Cancellation-free evaluation of g_q(e_i, e_j) via hyperbolic identity (2.3).
+    e = e(:);
+    Ei = repmat(e, 1, numel(e));
+    Ej = Ei';
+    M = max(Ei, Ej);
+    m = min(Ei, Ej);
+    a = 0.5 * log1p((M - m) ./ m);
+    Gmat = zeros(size(Ei));
+    small = a <= 1e-4;
+    if any(small(:))
+        as = a(small);
+        q2 = q * q;
+        Sq = q * (1 + ((q2 - 1) / 6) * as.^2 + ((q2 - 1) * (3 * q2 - 7) / 360) * as.^4);
+        Gmat(small) = (M(small) .* m(small)).^(-(q + 1) / 2) .* Sq;
+    end
+    large = ~small;
+    if any(large(:))
+        al = a(large);
+        Gmat(large) = (1 ./ M(large)) .* (m(large).^(-q)) .* (-expm1(-2 * q * al)) ./ (-expm1(-2 * al));
+    end
+end
+
+function v = svec_sym(A, iu, is_off)
+    % Isometric vectorization of real symmetric matrix (||svec(A)||_2 = ||A||_F).
+    v = A(iu);
+    v(is_off) = sqrt(2) * v(is_off);
+end
+
+function A = smat_sym(v, n, iu, is_off)
+    % Inverse of svec_sym.
+    A = zeros(n);
+    w = v;
+    w(is_off) = w(is_off) / sqrt(2);
+    A(iu) = w;
+    A = A + triu(A, 1)';
+end
+
 function [Q, C_op, M_ub] = make_instance(n, m, p_norm, q)
     [UQ, ~] = qr(randn(n));
     Q = UQ * diag(logspace(0, 1, n)) * UQ';
@@ -269,6 +369,152 @@ function [X, nag_it, r_feas, r_grad, nag_res] = run_nag(Q, C_op, q, M_ub, tau, m
     end
 end
 
+function [X, aa_it, r_sg, aa_res] = run_anderson_relaxed(Q, C_op, q, M_ub, tol, max_it, m_aa)
+    % Anderson acceleration (Walker & Ni, 2011) on the relaxed map R(X)
+    % with SPD Cholesky safeguard.
+    n = size(Q, 1);
+    iu = find(triu(true(n)));
+    [ri, ci] = ind2sub([n, n], iu);
+    is_off = ri ~= ci;
+    dim = numel(iu);
+    rho = M_ub / (M_ub + 2);
+    normQ = norm(Q, 'fro');
+
+    X = Q;
+    dR = zeros(dim, 0);
+    dF = zeros(dim, 0);
+    has_prev = false;
+    r_prev = [];
+    f_prev = [];
+    aa_it = 0;
+    r_sg = 0;
+    aa_res = nan;
+
+    for it = 1:max_it
+        [V, E] = eig(X); e = real(diag(E));
+        GX = Q + C_op(V * diag(e.^(-q)) * V'); GX = 0.5 * (GX + GX');
+        aa_res = norm(X - GX, 'fro') / (norm(X, 'fro') + normQ);
+        if aa_res < tol
+            aa_it = it - 1;
+            break;
+        end
+        RX = rho * X + (1 - rho) * GX; RX = 0.5 * (RX + RX');
+        rk = svec_sym(RX, iu, is_off);
+        fk = rk - svec_sym(X, iu, is_off);
+
+        if has_prev
+            if size(dF, 2) == m_aa
+                dF(:, 1) = [];
+                dR(:, 1) = [];
+            end
+            dF(:, end + 1) = fk - f_prev; %#ok<AGROW>
+            dR(:, end + 1) = rk - r_prev; %#ok<AGROW>
+        end
+
+        if size(dF, 2) >= 1
+            [Qqr, Rqr] = qr(dF, 0);
+            if rcond(Rqr) > 1e-14
+                gamma = Rqr \ (Qqr' * fk);
+                xcand = rk - dR * gamma;
+                Xcand = smat_sym(xcand, n, iu, is_off);
+                [~, flag] = chol(Xcand);
+                if flag == 0
+                    X = Xcand;
+                else
+                    X = RX;
+                    dF = zeros(dim, 0);
+                    dR = zeros(dim, 0);
+                    r_sg = r_sg + 1;
+                    has_prev = false;
+                    continue;
+                end
+            else
+                X = RX;
+                dF = zeros(dim, 0);
+                dR = zeros(dim, 0);
+                r_sg = r_sg + 1;
+                has_prev = false;
+                continue;
+            end
+        else
+            X = RX;
+        end
+        r_prev = rk;
+        f_prev = fk;
+        has_prev = true;
+    end
+end
+
+function [X, gm_it, total_inner, total_mv, gm_res, step_hist] = run_newton_gmres(Q, C_op, q, tol, c1, max_it, X0)
+    % Unpreconditioned Jacobian-free Newton-GMRES for (I + C*G)(Delta) = -F(X).
+    n = size(Q, 1);
+    iu = find(triu(true(n)));
+    [ri, ci] = ind2sub([n, n], iu);
+    is_off = ri ~= ci;
+    normQ = norm(Q, 'fro');
+    if nargin < 7
+        X = Q;
+    else
+        X = X0;
+    end
+    gm_it = 0;
+    total_inner = 0;
+    total_mv = 0;
+    gm_res = nan;
+    step_hist = [];
+    V = [];
+    Gmat = [];
+    mv_count = 0;
+
+    function y = jvp(v)
+        mv_count = mv_count + 1;
+        H = smat_sym(v, n, iu, is_off);
+        GH = V * (Gmat .* (V' * H * V)) * V';
+        JH = H + C_op(GH); JH = 0.5 * (JH + JH');
+        y = svec_sym(JH, iu, is_off);
+    end
+
+    for it = 1:max_it
+        [V, E] = eig(X); e = real(diag(E));
+        FX = X - Q - C_op(V * diag(e.^(-q)) * V'); FX = 0.5 * (FX + FX');
+        normFX = norm(FX, 'fro');
+        gm_res = normFX / (norm(X, 'fro') + normQ);
+        if gm_res < tol
+            gm_it = it - 1;
+            break;
+        end
+        Gmat = eval_gq_matrix(e, q);
+        zeta_j = min(1e-2, 0.1 * gm_res);
+        b_vec = -svec_sym(FX, iu, is_off);
+        mv_count = 0;
+        [dv, flag_gm, ~, iter_gm] = gmres(@jvp, b_vec, [], zeta_j, 150);
+        assert(flag_gm == 0, sprintf('GMRES did not converge for n=%d, it=%d (flag=%d)', n, it, flag_gm));
+        total_inner = total_inner + iter_gm(2);
+        total_mv = total_mv + mv_count;
+        Delta = smat_sym(dv, n, iu, is_off);
+
+        % Armijo backtracking maintaining SPD and sufficient decrease of ||F||_F
+        step = 1.0;
+        accepted = false;
+        while step > 1e-8
+            Xcand = X + step * Delta; Xcand = 0.5 * (Xcand + Xcand');
+            [~, flag] = chol(Xcand);
+            if flag == 0
+                [Vc, Ec] = eig(Xcand); ec = real(diag(Ec));
+                Fc = Xcand - Q - C_op(Vc * diag(ec.^(-q)) * Vc');
+                if norm(Fc, 'fro') <= (1 - c1 * step * (1 - zeta_j)) * normFX
+                    X = Xcand;
+                    step_hist(end + 1) = step; %#ok<AGROW>
+                    accepted = true;
+                    break;
+                end
+            end
+            step = 0.5 * step;
+        end
+        assert(accepted, sprintf('Newton-GMRES Armijo failed for n=%d, it=%d', n, it));
+    end
+end
+
 function [X, nw_it, total_cg, nw_res, step_hist] = run_gpcg_newton(Q, C_op, q, tol, c1, max_it, X0)
     n = size(Q, 1);
     normQ = norm(Q, 'fro');
@@ -290,13 +536,7 @@ function [X, nw_it, total_cg, nw_res, step_hist] = run_gpcg_newton(Q, C_op, q, t
             nw_it = it - 1;
             break;
         end
-        % Divided-difference matrix Gmat(i,j) = g_q(e_i, e_j)
-        Ei = repmat(e(:), 1, n);
-        Ej = repmat(e(:)', n, 1);
-        diff_e = Ej - Ei;
-        Gmat = (Ei.^(-q) - Ej.^(-q)) ./ diff_e;
-        near = abs(diff_e) < 1e-10 * (Ei + Ej);
-        Gmat(near) = q * (0.5 * (Ei(near) + Ej(near))).^(-q - 1);
+        Gmat = eval_gq_matrix(e, q);
         G_op = @(H) V * (Gmat .* (V' * H * V)) * V';
 
         % CG in G-inner product for (I + C*G)(Delta) = -FX
