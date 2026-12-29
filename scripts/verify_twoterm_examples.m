@@ -1,7 +1,7 @@
 %% verify_twoterm_examples.m
 % Self-contained MATLAB R2026b (+ Symbolic Math Toolbox) verification of:
 %   Part A (Sec. 6.1, Fig. 1(a)): All 21 archived three-solution Q = I_n
-%          candidate triples stored in data/fig1a_candidates.mat.
+%          candidate triples stored in scripts/fig1a_candidates.mat.
 %   Part B (Sec. 6.2, Table 1): All 12 two-term exponent pairs refined at
 %          85-digit variable precision (scalar vpa + damped Newton).
 %   Part C (Sec. 6.2, Fig. 2(b)): 90-digit rank-one determinant log-slopes
@@ -10,7 +10,7 @@
 %          sym) and 80-digit vpa ordinary vs. relaxed iteration check
 %          confirming res(X_j) < 1e-12 first occurs at j = 101.
 %
-% Run from the repository root:
+% Run from the repository root (or simax/):
 %   matlab -batch "run('scripts/verify_twoterm_examples.m')"
 
 script_dir = fileparts(mfilename('fullpath'));
@@ -33,9 +33,11 @@ fprintf('\nALL TWO-TERM AND CANDIDATE VERIFICATION ASSERTIONS PASSED (MATLAB R20
 
 %% Part A: Fig. 1(a) 21 archived candidate triples
 function verify_fig1a_candidates(script_dir)
-    repo_root = fileparts(script_dir);
-    mat_path = fullfile(repo_root, 'data', 'fig1a_candidates.mat');
-    assert(isfile(mat_path), 'Missing data/fig1a_candidates.mat');
+    mat_path = fullfile(script_dir, 'fig1a_candidates.mat');
+    if ~isfile(mat_path)
+        mat_path = fullfile(fileparts(script_dir), 'data', 'fig1a_candidates.mat');
+    end
+    assert(isfile(mat_path), 'Missing fig1a_candidates.mat (expected in scripts/ or data/)');
     S = load(mat_path, 'candidates');
     cands = S.candidates;
     n_cands = numel(cands);

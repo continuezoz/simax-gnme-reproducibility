@@ -9,7 +9,7 @@ authors:
     given-names: Ze
     affiliation: "Center for Control Theory and Guidance Technology, Harbin Institute of Technology"
     email: "zezhang@hit.edu.cn"
-version: 1.0.1
+version: 1.0.2
 date-released: 2026-12-29
 license: MIT
 repository-code: "https://github.com/continuezoz/simax-gnme-reproducibility"

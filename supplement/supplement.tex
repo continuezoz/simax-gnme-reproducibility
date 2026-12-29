@@ -16,7 +16,7 @@
 
 \DeclareRobustCommand{\gnmetitleeq}{$X - \sum_{k=1}^m A_k^* X^{-q_k} A_k = Q$}
 
-\title{Sharp Uniqueness Thresholds and an Exponent Dichotomy for the Matrix Equation \texorpdfstring{\gnmetitleeq}{X - sum A\_k* X\^{-q\_k} A\_k = Q}\thanks{Funding: This research was partially supported by the National Key R\&D Program of China (grant 2023YFB3001604) and the Project for Scientific Research Fund of Hunan Provincial Education Department (grant 24C0064).}}
+\title{Sharp Uniqueness Thresholds and an Exponent Dichotomy for the Matrix Equation \texorpdfstring{\gnmetitleeq}{X - sum A\_k* X\^{-q\_k} A\_k = Q}\thanks{\funding{This research was partially supported by the National Key R\&D Program of China (grant 2023YFB3001604) and the Project for Scientific Research Fund of Hunan Provincial Education Department (grant 24C0064).}}}
 
 \author{Yan Xu\thanks{School of Mathematics and Statistics, Hunan University of Science and Technology, Xiangtan, Hunan 411201, China (\email{yx@hnust.edu.cn}).}
 \and Ze Zhang\thanks{Corresponding author. Center for Control Theory and Guidance Technology, Harbin Institute of Technology, Harbin 150001, China (\email{zezhang@hit.edu.cn}).}}
@@ -28,7 +28,7 @@
 
 These supplementary materials provide computer-assisted certificates, extended numerical tables, and reproducibility instructions accompanying the main article.
 Section~\ref{sm:rat} gives an exact rational Banach contraction certificate enclosing all three symmetric positive definite (SPD) solutions of the rational two-term example in the main text.
-Section~\ref{sm:QeqI} documents the asymptotic and 150-digit high-precision certification for fixed $Q = I_n$ multiplicity.
+Section~\ref{sm:QeqI} documents the asymptotic and 150-digit numerical verification for fixed $Q = I_n$ multiplicity.
 Section~\ref{sm:extended} lists the full table of interior contraction constants $\eta(q,\theta)$, summarizes the Fr\'echet stability checks, and states the commands needed to reproduce all computations.
 
 \section{A rational certificate for the two-term example}\label{sm:rat}
@@ -134,13 +134,13 @@ $\mathcal{B}_3$ & $59.452817$  & $3.795 \times 10^{-7}$ & $0.005166$ & $0.3846$ 
 \end{tabular}
 \end{table}
 
-\section{High-precision certification for \texorpdfstring{$Q = I_n$}{Q = I\_n} multiplicity}\label{sm:QeqI}
+\section{High-precision verification for \texorpdfstring{$Q = I_n$}{Q = I\_n} multiplicity}\label{sm:QeqI}
 
 This section summarizes the outputs of the MATLAB scripts {\small\texttt{scripts/verify\_\allowbreak QeqI\_\allowbreak multiplicity.m}} and {\small\texttt{scripts/verify\_\allowbreak QeqI\_\allowbreak highprec.m}} (150-digit \texttt{vpa}), verifying Theorem~\ref{thm:QeqI_mult} in the main text.
-Because strict positive definiteness requires a mixing parameter $\varepsilon \ll (\lambda_1/\lambda_2)^{-(q_2-1)}$ far smaller than IEEE~754 double precision, the strict-SPD perturbations are certified at 150 decimal digits.
+Because strict positive definiteness requires a mixing parameter $\varepsilon \ll (\lambda_1/\lambda_2)^{-(q_2-1)}$ far smaller than IEEE~754 double precision, the strict-SPD perturbations are verified numerically at 150 decimal digits.
 
 \subsection*{Asymptotic convergence of the secant determinant}
-Table~\ref{sm:tab:QeqI_asymp} documents the log-scaled convergence of $\det(I_2 + N(D))$ to the fixed-$(\lambda_2, c)$ analytical limit derived in Step~2 of Theorem~\ref{thm:QeqI_mult} as $\lambda_1 \to \infty$, together with the limiting value $3 - q_1(q_2 - 2)$.
+Table~\ref{sm:tab:QeqI_asymp} documents the log-scaled convergence of $\det(I_2 + N(D))$ to the fixed-$(\lambda_2, c)$ analytical limit derived in Step~2 of Theorem~\ref{thm:QeqI_mult} as $\lambda_1 \to \infty$.
 For all five pairs, evaluating the fixed-$(\lambda_2, c)$ limit at $\lambda_2 = 10^4$ and $c = 10^{-3}$ agrees with $3 - q_1(q_2 - 2)$ to within $7 \times 10^{-4}$: specifically $-0.499535$, $-0.999483$, $-1.999379$, $-0.199507$, and $-0.599446$, respectively.
 
 \begin{table}[!htb]
@@ -168,7 +168,7 @@ The reduced scalar function $g_0(t) = t - s_2(\Psi(I_2 + tR_2))$ exhibits the fo
  g_0(0) &= -9.9997\times 10^{19}, & g_0(0.99) &= +0.011369,\\
  g_0(1.01) &= -0.011596, & g_0(200) &= +168.881.
 \end{align*}
-Bisection confirms the three brackets, and 2D Newton refinement at 150-digit \texttt{vpa} precision yields the three distinct SPD solutions listed in Table~\ref{sm:tab:QeqI_3sol}.
+The intermediate value theorem confirms the three brackets, and 2D Newton refinement at 150-digit \texttt{vpa} precision yields the three distinct SPD solutions listed in Table~\ref{sm:tab:QeqI_3sol}.
 
 \begin{table}[!htb]
 \centering
@@ -187,29 +187,30 @@ $X_{\mathrm{hi}}$ & $67.956127$ & $5.47387$ & $6.75227\times 10^9$ & $-235398$ &
 \end{tabular}
 \end{table}
 
-Table~\ref{sm:tab:QeqI_spd} certifies two strictly SPD perturbations $A_1, A_2 \in \mathbb{S}_2^+$ obtained by replacing $C_1 = \mathbf{u}_1\mathbf{u}_1^\top$ with $(1 - \varepsilon)C_1 + \frac{\varepsilon}{2}\diag(d_1, d_2)$ and $C_2 = \diag(d_1, d_2) - C_1$, recovering $A_i = D^{q_i/2}(D^{-(q_i-1)/2}C_i D^{-(q_i-1)/2})^{1/2}D^{q_i/2}$ via the closed-form $2\times 2$ symmetric square root so that $D$ remains an exact solution ($A_1 D^{-q_1} A_1 + A_2 D^{-q_2} A_2 = D - I_2$).
+Table~\ref{sm:tab:QeqI_spd} verifies two strictly SPD perturbations $A_1, A_2 \in \mathbb{S}_2^+$ obtained by replacing $C_1 = \mathbf{u}_1\mathbf{u}_1^\top$ with $(1 - \varepsilon)C_1 + \frac{\varepsilon}{2}\diag(d_1, d_2)$ and $C_2 = \diag(d_1, d_2) - C_1$, recovering $A_i = D^{q_i/2}(D^{-(q_i-1)/2}C_i D^{-(q_i-1)/2})^{1/2}D^{q_i/2}$ via the closed-form $2\times 2$ symmetric square root so that $D$ remains an exact solution ($A_1 D^{-q_1} A_1 + A_2 D^{-q_2} A_2 = D - I_2$).
 In both cases $(A_i)_{11} > 0$, $\operatorname{tr}(A_i) > 0$, and $\det(A_i) > 0$, confirming strict positive definiteness by Sylvester's criterion while preserving $\det_{\mathbb{S}_2}\mathcal{D}F(D) < 0$.
-In addition, 3D Daleckii--Krein Newton at 150-digit \texttt{vpa} precision explicitly certifies all three distinct SPD solutions of the strictly SPD perturbed $(0.5, 12)$ equation ($\varepsilon = 10^{-100}$), listed in Table~\ref{sm:tab:QeqI_spd_3sol}.
+In addition, 3D Daleckii--Krein Newton at 150-digit \texttt{vpa} precision explicitly verifies all three distinct SPD solutions of the strictly SPD perturbed $(0.5, 12)$ equation ($\varepsilon = 10^{-100}$), listed in Table~\ref{sm:tab:QeqI_spd_3sol}.
+(Table~\ref{sm:tab:QeqI_spd} evaluates $\mathrm{res}(D)$ directly from diagonal $D$, whereas Table~\ref{sm:tab:QeqI_spd_3sol} evaluates $\mathrm{res}(X_{\mathrm{mid}})$ via the general $2\times 2$ symmetric eigendecomposition routine, accounting for the factor-of-two rounding difference at $10^{-158}$.)
 
 \begin{table}[!htb]
 \centering
 \caption{Strictly SPD perturbations $A_1, A_2 \in \mathbb{S}_2^+$ for $Q = I_2$ verified at 150-digit precision, using the unified residual $\mathrm{res}(X) = \|F(X)\|_F / (\|X\|_F + \|I_2\|_F)$.}
 \label{sm:tab:QeqI_spd}
 \footnotesize
-\setlength{\tabcolsep}{3.0pt}
+\setlength{\tabcolsep}{2.6pt}
 \begin{tabular}{@{}ccccccc@{}}
 \toprule
 $(q_1,q_2)$ & $(\lambda_1,\lambda_2)$ & $c$ & $\varepsilon$ & $(\det A_1,\ \det A_2)$ & $\mathrm{res}(D)$ & $\det_{\mathbb{S}_2}\mathcal{D}F(D)$ \\
 \midrule
-$(0.5,12)$ & $(10^8,20)$  & $0.08$ & $10^{-100}$ & $(6.52\mathrm{e}{-44},\ 1.97\mathrm{e}{10})$ & $2.44\times 10^{-158}$ & $-1.186146$ \\
-$(0.5,10)$ & $(10^{12},50)$ & $0.05$ & $10^{-120}$ & $(1.32\mathrm{e}{-50},\ 1.55\mathrm{e}{15})$ & $2.00\times 10^{-158}$ & $-0.842369$ \\
+$(0.5,12)$ & $(10^8,20)$  & $0.08$ & $10^{-100}$ & $(6.52\times 10^{-44},\ 1.97\times 10^{10})$ & $2.44\times 10^{-158}$ & $-1.186146$ \\
+$(0.5,10)$ & $(10^{12},50)$ & $0.05$ & $10^{-120}$ & $(1.32\times 10^{-50},\ 1.55\times 10^{15})$ & $2.00\times 10^{-158}$ & $-0.842369$ \\
 \bottomrule
 \end{tabular}
 \end{table}
 
 \begin{table}[!htb]
 \centering
-\caption{Three distinct SPD solutions of the strictly SPD perturbed $Q = I_2$ equation for $(q_1,q_2)=(0.5,12)$, $\lambda=(10^8,20)$, $c=0.08$, $\varepsilon=10^{-100}$, certified at 150-digit \texttt{vpa} precision.}
+\caption{Three distinct SPD solutions of the strictly SPD perturbed $Q = I_2$ equation for $(q_1,q_2)=(0.5,12)$, $\lambda=(10^8,20)$, $c=0.08$, $\varepsilon=10^{-100}$, verified at 150-digit \texttt{vpa} precision.}
 \label{sm:tab:QeqI_spd_3sol}
 \footnotesize
 \setlength{\tabcolsep}{3.2pt}
@@ -224,7 +225,7 @@ $X_{\mathrm{hi}}$      & $5.47387$ & $6.75227\times 10^9$ & $-235398$ & $13.6804
 \end{tabular}
 \end{table}
 
-As an additional reference for $m = 3$ and $Q = I_2$, taking $(q_1, q_2, q_3) = (1, 3, 0.2)$ with $\lambda = (5000, 2)$ and setting $C_3 = \diag(d_1, d_2) - C_1 - C_2$ (with $s_1 = s_2 = 0.3$ along the Theorem~\ref{thm:distinct_exp} rank-one directions) gives $\lambda_{\min}(C_3) = 0.26958$ and $\det_{\mathbb{S}_2}\mathcal{D}F(D) = -32.106063$.
+As an additional reference for $m = 3$ and $Q = I_2$, taking $(q_1, q_2, q_3) = (1, 3, 0.2)$ with $\lambda = (5000, 2)$ and setting $C_3 = \diag(d_1, d_2) - C_1 - C_2$ (scaled by $0.3$ along the Theorem~\ref{thm:distinct_exp} rank-one directions) gives $\lambda_{\min}(C_3) = 0.26958$ and $\det_{\mathbb{S}_2}\mathcal{D}F(D) = -32.106063$.
 
 \section{Extended numerical tables and reproducibility}\label{sm:extended}
 
@@ -238,7 +239,7 @@ In addition, the fixed-norm Fr\'echet bounds of Corollary~\ref{cor:interior_frec
 \caption{Interior contraction constant $\eta(q,\theta) = \sup_{x \ge 1}\psi_{q,\theta}(x)$ versus $\psi_{q,\theta}(x_*) = \chi_\theta(x_*)$ and $x_{\arg\max}$.}
 \label{sm:tab:eta}
 \footnotesize
-\renewcommand{\arraystretch}{0.64}
+\renewcommand{\arraystretch}{0.92}
 \begin{tabular}{@{}cccccc@{}}
 \toprule
 $q$ & $\theta$ & $\eta(q,\theta)$ & $\psi_{q,\theta}(x_*)$ & $x_{\arg\max}$ & $1 - \eta(q,\theta)$ \\
@@ -249,18 +250,21 @@ $1.5$ & $0.50$ & $0.89177873$ & $0.85714286$ & $1.99024$ & $0.10822127$ \\
 $1.5$ & $0.80$ & $0.96447021$ & $0.96000000$ & $2.50548$ & $0.03552979$ \\
 $1.5$ & $0.90$ & $0.98289101$ & $0.98181818$ & $2.72893$ & $0.01710899$ \\
 $1.5$ & $0.99$ & $0.99832977$ & $0.99831933$ & $2.97031$ & $0.00167023$ \\
+\addlinespace[2pt]
 $2.0$ & $0.10$ & $0.46452462$ & $0.30769231$ & $1.09969$ & $0.53547538$ \\
 $2.0$ & $0.25$ & $0.68279241$ & $0.57142857$ & $1.25986$ & $0.31720759$ \\
 $2.0$ & $0.50$ & $0.84195519$ & $0.80000000$ & $1.47190$ & $0.15804481$ \\
 $2.0$ & $0.80$ & $0.94703620$ & $0.94117647$ & $1.74749$ & $0.05296380$ \\
 $2.0$ & $0.90$ & $0.97440204$ & $0.97297297$ & $1.86300$ & $0.02559796$ \\
 $2.0$ & $0.99$ & $0.99749519$ & $0.99748111$ & $1.98514$ & $0.00250481$ \\
+\addlinespace[2pt]
 $3.0$ & $0.10$ & $0.37305936$ & $0.25000000$ & $1.02058$ & $0.62694064$ \\
 $3.0$ & $0.25$ & $0.60438937$ & $0.50000000$ & $1.10699$ & $0.39561063$ \\
 $3.0$ & $0.50$ & $0.79483597$ & $0.75000000$ & $1.22344$ & $0.20516403$ \\
 $3.0$ & $0.80$ & $0.92982283$ & $0.92307692$ & $1.37104$ & $0.07017717$ \\
 $3.0$ & $0.90$ & $0.96595703$ & $0.96428571$ & $1.43076$ & $0.03404297$ \\
 $3.0$ & $0.99$ & $0.99666096$ & $0.99664430$ & $1.49256$ & $0.00333904$ \\
+\addlinespace[2pt]
 $5.0$ & $0.10$ & $0.31681807$ & $0.21739130$ & $1.00000$ & $0.68318193$ \\
 $5.0$ & $0.25$ & $0.54935837$ & $0.45454545$ & $1.04344$ & $0.45064163$ \\
 $5.0$ & $0.50$ & $0.75900428$ & $0.71428571$ & $1.10635$ & $0.24099572$ \\
@@ -274,7 +278,8 @@ $5.0$ & $0.99$ & $0.99599384$ & $0.99597586$ & $1.24628$ & $0.00400616$ \\
 \FloatBarrier
 \subsection*{Reproducibility}
 All seven MATLAB R2026b scripts (with Symbolic Math Toolbox) and \texttt{data/fig1a\_candidates.mat} are self-contained and archived with master runner \texttt{reproduce.m} at\\
-{\footnotesize\url{https://github.com/continuezoz/simax-gnme-reproducibility/releases/tag/v1.0.1}.}
+{\footnotesize\url{https://github.com/continuezoz/simax-gnme-reproducibility/releases/tag/v1.0.2}.}
+\medskip
 {\footnotesize
 \begin{verbatim}
 matlab -batch "run('reproduce.m')"   % runs all seven scripts sequentially

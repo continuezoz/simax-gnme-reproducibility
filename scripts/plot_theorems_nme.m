@@ -2,15 +2,15 @@
 % Generates four standalone, classic MATLAB/SIAM-style panels (vector PDF +
 % 300-dpi PNG preview) with zero baked-in panel titles or (a)/(b) labels,
 % box on, inward ticks, and zero canvas annotations/leader lines:
-%   simax/figures/fig1a_threshold.{pdf,png}
-%   simax/figures/fig1b_kernel.{pdf,png}
-%   simax/figures/fig2a_regions.{pdf,png}
-%   simax/figures/fig2b_determinant.{pdf,png}
+%   figures/fig1a_threshold.{pdf,png} (or figures/{pdf,png}/ if present)
+%   figures/fig1b_kernel.{pdf,png}
+%   figures/fig2a_regions.{pdf,png}
+%   figures/fig2b_determinant.{pdf,png}
 %
 % Subfigure labels (a), (b) are placed centered below each panel in LaTeX
 % via \usepackage[caption=false]{subfig}.
 %
-% Run from E:\Paper\3_Manuscript\ME\GNME\simax\:
+% Run from the repository root (or simax/):
 %   matlab -batch "run('scripts/plot_theorems_nme.m')"
 
 script_dir = fileparts(mfilename('fullpath'));
@@ -63,14 +63,14 @@ set(ax, 'YScale', 'log', 'XLim', [1.1, 4.25], 'YLim', [0.4, 15], ...
     'YTick', [0.5, 1, 2, 4, 8], 'YTickLabel', {'$0.5$', '$1$', '$2$', '$4$', '$8$'}, ...
     'TickLabelInterpreter', 'latex', ...
     'Box', 'on', 'TickDir', 'in', 'LineWidth', 1.0, ...
-    'XColor', 'k', 'YColor', 'k', 'FontName', font_name, 'FontSize', 10, ...
+    'XColor', 'k', 'YColor', 'k', 'FontName', font_name, 'FontSize', 12, ...
     'XGrid', 'on', 'YGrid', 'on', 'GridLineStyle', ':', 'GridAlpha', 0.16, ...
     'GridColor', [0, 0, 0], 'YMinorGrid', 'off', 'YMinorTick', 'on', 'Layer', 'top');
-xlabel(ax, '$q$', 'Interpreter', 'latex', 'FontSize', 11, 'Color', 'k');
-ylabel(ax, '$\|A\|_2 / \mu^{(q+1)/2}$', 'Interpreter', 'latex', 'FontSize', 11, 'Color', 'k');
+xlabel(ax, '$q$', 'Interpreter', 'latex', 'FontSize', 13, 'Color', 'k');
+ylabel(ax, '$\|A\|_2 / \mu^{(q+1)/2}$', 'Interpreter', 'latex', 'FontSize', 13, 'Color', 'k');
 lg = legend(ax, [h1, h2, h3], 'Location', 'northeast', 'Interpreter', 'latex', ...
-    'FontSize', 9.0, 'Box', 'on', 'Color', 'w', 'EdgeColor', LGRY);
-lg.ItemTokenSize = [16, 10];
+    'FontSize', 11.2, 'Box', 'on', 'Color', 'w', 'EdgeColor', LGRY);
+lg.ItemTokenSize = [18, 10];
 hold(ax, 'off');
 
 save_panel(fig, fig_dir, 'fig1a_threshold');
@@ -114,17 +114,17 @@ axis(ax, 'square');
 set(ax, 'XLim', [1, 4], 'YLim', [1, 4], 'XTick', [1, 2, 3, 4], 'YTick', [1, 2, 3, 4], ...
     'TickLabelInterpreter', 'latex', ...
     'Box', 'on', 'TickDir', 'in', 'LineWidth', 1.0, ...
-    'XColor', 'k', 'YColor', 'k', 'FontName', font_name, 'FontSize', 10, ...
+    'XColor', 'k', 'YColor', 'k', 'FontName', font_name, 'FontSize', 12, ...
     'Layer', 'top');
-xlabel(ax, '$x$', 'Interpreter', 'latex', 'FontSize', 11, 'Color', 'k');
-ylabel(ax, '$y$', 'Interpreter', 'latex', 'FontSize', 11, 'Color', 'k');
+xlabel(ax, '$x$', 'Interpreter', 'latex', 'FontSize', 13, 'Color', 'k');
+ylabel(ax, '$y$', 'Interpreter', 'latex', 'FontSize', 13, 'Color', 'k');
 
 cb = colorbar(ax, 'eastoutside');
 cb.Ticks = 0:5;
 cb.TickLabels = {'$0.6$', '$0.8$', '$0.9$', '$0.95$', '$0.99$', '$1.0$'};
 cb.TickLabelInterpreter = 'latex';
 cb.FontName = font_name;
-cb.FontSize = 9.5;
+cb.FontSize = 11.5;
 cb.LineWidth = 1.0;
 cb.TickDirection = 'in';
 cb.Color = 'k';
@@ -164,14 +164,14 @@ set(ax, 'XLim', [0, 3.25], 'YLim', [0, 3.25], ...
     'XTick', [0, 1, 2, 3], 'YTick', [0, 1, 2, 3], ...
     'TickLabelInterpreter', 'latex', ...
     'Box', 'on', 'TickDir', 'in', 'LineWidth', 1.0, ...
-    'XColor', 'k', 'YColor', 'k', 'FontName', font_name, 'FontSize', 11, ...
+    'XColor', 'k', 'YColor', 'k', 'FontName', font_name, 'FontSize', 12.5, ...
     'Layer', 'top');
-xlabel(ax, '$q_1$', 'Interpreter', 'latex', 'FontSize', 12, 'Color', 'k');
-ylabel(ax, '$q_2$', 'Interpreter', 'latex', 'FontSize', 12, 'Color', 'k');
+xlabel(ax, '$q_1$', 'Interpreter', 'latex', 'FontSize', 13.5, 'Color', 'k');
+ylabel(ax, '$q_2$', 'Interpreter', 'latex', 'FontSize', 13.5, 'Color', 'k');
 lg = legend(ax, [h_sq, h_diag, h_mult, h_pts], 'Location', 'southeast', ...
-    'Interpreter', 'latex', 'FontSize', 10.8, 'Box', 'on', 'Color', 'w', ...
+    'Interpreter', 'latex', 'FontSize', 11.8, 'Box', 'on', 'Color', 'w', ...
     'EdgeColor', LGRY);
-lg.ItemTokenSize = [16, 10];
+lg.ItemTokenSize = [18, 10];
 hold(ax, 'off');
 
 save_panel(fig, fig_dir, 'fig2a_regions');
@@ -213,24 +213,31 @@ set(ax, 'XScale', 'log', 'XLim', [10, 1e12], 'YLim', [symlog(-1e11), symlog(9)],
     'YTick', yt_pos, 'YTickLabel', yt_lbl, ...
     'TickLabelInterpreter', 'latex', ...
     'Box', 'on', 'TickDir', 'in', 'LineWidth', 1.0, ...
-    'XColor', 'k', 'YColor', 'k', 'FontName', font_name, 'FontSize', 11, ...
+    'XColor', 'k', 'YColor', 'k', 'FontName', font_name, 'FontSize', 12.5, ...
     'XGrid', 'on', 'YGrid', 'on', 'GridLineStyle', ':', 'GridAlpha', 0.16, ...
     'GridColor', [0, 0, 0], 'XMinorGrid', 'off', 'XMinorTick', 'off', ...
     'YMinorTick', 'off', 'Layer', 'top');
-xlabel(ax, '$\lambda$', 'Interpreter', 'latex', 'FontSize', 12, 'Color', 'k');
-ylabel(ax, '$J(\lambda)$', 'Interpreter', 'latex', 'FontSize', 12, 'Color', 'k');
+xlabel(ax, '$\lambda$', 'Interpreter', 'latex', 'FontSize', 13.5, 'Color', 'k');
+ylabel(ax, '$J(\lambda)$', 'Interpreter', 'latex', 'FontSize', 13.5, 'Color', 'k');
 lg = legend(ax, hs, 'Location', 'southwest', 'NumColumns', 2, ...
-    'Interpreter', 'latex', 'FontSize', 10.8, 'Box', 'on', ...
+    'Interpreter', 'latex', 'FontSize', 11.8, 'Box', 'on', ...
     'Color', 'w', 'EdgeColor', LGRY);
-lg.ItemTokenSize = [16, 10];
+lg.ItemTokenSize = [18, 10];
 hold(ax, 'off');
 
 save_panel(fig, fig_dir, 'fig2b_determinant');
 
 %% Local helpers
 function save_panel(fig, fig_dir, stem)
-    out_pdf = fullfile(fig_dir, [stem, '.pdf']);
-    out_png = fullfile(fig_dir, [stem, '.png']);
+    pdf_dir = fullfile(fig_dir, 'pdf');
+    png_dir = fullfile(fig_dir, 'png');
+    if isfolder(pdf_dir) && isfolder(png_dir)
+        out_pdf = fullfile(pdf_dir, [stem, '.pdf']);
+        out_png = fullfile(png_dir, [stem, '.png']);
+    else
+        out_pdf = fullfile(fig_dir, [stem, '.pdf']);
+        out_png = fullfile(fig_dir, [stem, '.png']);
+    end
     exportgraphics(fig, out_pdf, 'ContentType', 'vector');
     exportgraphics(fig, out_png, 'Resolution', 300);
     close(fig);

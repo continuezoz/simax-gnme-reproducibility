@@ -28,7 +28,7 @@
 % All six solver helper functions are warmed up before timing. Wall-clock
 % times report the median of n_reps runs per dimension.
 %
-% Run from simax/:
+% Run from the repository root (or simax/):
 %   matlab -batch "run('scripts/benchmark_common_exp_solvers.m')"
 
 %% Part 0: Verify cancellation-free divided-difference evaluation vs 50-digit vpa
@@ -548,6 +548,7 @@ function [X, nw_it, total_cg, nw_res, step_hist] = run_gpcg_newton(Q, C_op, q, t
         rz = sum(sum(r_cg .* z));
         zeta_j = min(1e-2, 0.1 * nw_res);
         cg_tol = zeta_j * normFX;
+        cg_conv = false;
         for cg = 1:150
             w_cg = p + C_op(q_cg); w_cg = 0.5 * (w_cg + w_cg');
             a_cg = rz / sum(sum(q_cg .* w_cg));
@@ -555,6 +556,7 @@ function [X, nw_it, total_cg, nw_res, step_hist] = run_gpcg_newton(Q, C_op, q, t
             z = z - a_cg * w_cg;
             total_cg = total_cg + 1;
             if norm(z, 'fro') <= cg_tol
+                cg_conv = true;
                 break;
             end
             r_cg = G_op(z);
@@ -564,6 +566,7 @@ function [X, nw_it, total_cg, nw_res, step_hist] = run_gpcg_newton(Q, C_op, q, t
             q_cg = r_cg + b_cg * q_cg;
             rz = rz_new;
         end
+        assert(cg_conv, sprintf('G-PCG did not converge for n=%d, it=%d', n, it));
 
         % Armijo backtracking maintaining SPD and sufficient decrease of ||F||_F
         step = 1.0;

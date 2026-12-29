@@ -13,7 +13,7 @@
 %
 % All computations are log-scaled to avoid floating-point underflow.
 %
-% Run from the repository root:
+% Run:
 %   matlab -batch "run('scripts/verify_QeqI_multiplicity.m')"
 
 fprintf('=== Verification 2: Q = I_2 Rank-1 Asymptotics & Multiplicity ===\n');
